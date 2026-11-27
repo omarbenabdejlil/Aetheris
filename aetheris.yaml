@@ -1,0 +1,100 @@
+# ==============================================================================
+# Aetheris Unified Configuration (aetheris.yaml)
+# Unified endpoint & infrastructure definition for Aetheris Platform
+# ==============================================================================
+
+version: "1.1"
+
+# ------------------------------------------------------------------------------
+# 1. Platform & Ingestion Gateway Settings
+# ------------------------------------------------------------------------------
+server:
+  host: "0.0.0.0"
+  port: 8088
+  api_prefix: "/api/v1"
+  log_level: "INFO"
+  cors_allowed_origins:
+    - "*"
+
+# ------------------------------------------------------------------------------
+# 2. Client Identity (for Agents and Multi-Tenancy)
+# ------------------------------------------------------------------------------
+client:
+  id: "conf-demo-corp"
+  name: "Conference Demo Enterprise"
+  environment: "production"
+
+# ------------------------------------------------------------------------------
+# 3. Storage & Analytics Endpoints
+# ------------------------------------------------------------------------------
+storage:
+  # Elasticsearch Data Streams Endpoint
+  elasticsearch:
+    enabled: true
+    url: "http://localhost:9200"
+    # TLS verification (ignore self-signed certificates in dev/poc: verify_tls: false, equivalent to curl -k)
+    verify_tls: false
+    auth:
+      # Options: 'basic', 'api_key', 'none'
+      type: "none"
+      username: "elastic"
+      password: "changeme"
+      api_key: ""
+    ilm:
+      policy_name: "aetheris-ilm-policy"
+      max_primary_shard_size: "30gb"
+      max_age: "7d"
+      max_docs: 20000000
+    sharding:
+      primary_shards: 1
+      replicas: 1
+      codec: "best_compression"
+
+  # Grafana Loki Log Streams Endpoint
+  loki:
+    enabled: true
+    url: "http://localhost:3100"
+    tenant_id: "aetheris-default"
+    auth:
+      username: ""
+      password: ""
+
+# ------------------------------------------------------------------------------
+# 4. Multi-Channel Alert & Notification Endpoints
+# ------------------------------------------------------------------------------
+channels:
+  teams:
+    enabled: true
+    webhook_url: "https://tender-nebula-77.webhook.cool"
+
+  slack:
+    enabled: true
+    webhook_url: "https://tender-nebula-77.webhook.cool"
+
+  discord:
+    enabled: true
+    webhook_url: "https://tender-nebula-77.webhook.cool"
+
+  generic_webhook:
+    enabled: false
+    url: "https://siem.corp.internal/api/alerts"
+
+# ------------------------------------------------------------------------------
+# 5. Anomaly & Threat Detection Thresholds
+# ------------------------------------------------------------------------------
+detectors:
+  brute_force:
+    enabled: true
+    failure_threshold: 5
+    window_seconds: 30
+
+  latency_drift:
+    enabled: true
+    baseline_window: 50
+    anomaly_multiplier: 2.5
+    min_threshold_ms: 500.0
+
+  error_spike:
+    enabled: true
+    error_threshold: 4
+    window_seconds: 20

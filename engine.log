@@ -1,0 +1,9 @@
+2026-11-27 15:25:33,534 [INFO] aetheris.config: Loaded unified configuration from: /home/u268710/aetheris/aetheris.yaml
+2026-11-27 15:25:33,554 [INFO] aetheris.storage.elasticsearch: Connecting to Elasticsearch at http://localhost:9200...
+2026-11-27 15:25:38,560 [WARNING] aetheris.storage.elasticsearch: ES Connection error on GET /: <urlopen error timed out>
+2026-11-27 15:25:38,561 [WARNING] aetheris.storage.elasticsearch: Elasticsearch ping failed. Ingestion will buffer in memory until cluster is up.
+INFO:     Started server process [154761]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8088 (Press CTRL+C to quit)
+INFO:     127.0.0.1:39120 - "GET /health HTTP/1.1" 200 OK
