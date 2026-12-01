@@ -1,6 +1,7 @@
 # ==============================================================================
 # Aetheris Unified Configuration (aetheris.yaml)
 # Unified endpoint & infrastructure definition for Aetheris Platform
+# Note: Sensitive secrets are loaded from .env (which is protected by .gitignore)
 # ==============================================================================
 
 version: "1.1"
@@ -28,18 +29,21 @@ client:
 # 3. Storage & Analytics Endpoints
 # ------------------------------------------------------------------------------
 storage:
+  # PostgreSQL Admission & User Control Database
+  postgres:
+    enabled: true
+    url: "postgresql://postgres:postgres@localhost:5432/aetheris_db"
+    pool_size: 10
+
   # Elasticsearch Data Streams Endpoint
   elasticsearch:
     enabled: true
-    url: "http://localhost:9200"
-    # TLS verification (ignore self-signed certificates in dev/poc: verify_tls: false, equivalent to curl -k)
+    url: "https://es.ismailsaghraoui.com"
     verify_tls: false
     auth:
-      # Options: 'basic', 'api_key', 'none'
-      type: "none"
-      username: "elastic"
-      password: "changeme"
-      api_key: ""
+      type: "basic"
+      username: "aetheris"
+      password: "" # Loaded securely from .env (ELASTIC_PASSWORD)
     ilm:
       policy_name: "aetheris-ilm-policy"
       max_primary_shard_size: "30gb"
@@ -52,7 +56,7 @@ storage:
 
   # Grafana Loki Log Streams Endpoint
   loki:
-    enabled: true
+    enabled: false
     url: "http://localhost:3100"
     tenant_id: "aetheris-default"
     auth:

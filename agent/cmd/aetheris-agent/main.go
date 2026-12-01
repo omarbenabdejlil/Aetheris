@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"flag"
-	"fmt"
 	"io"
 	"log"
 	"net/http"
@@ -37,32 +36,51 @@ type AgentConfig struct {
 	ClientID string
 	Endpoint string
 	LogFile  string
+	APIKey   string
 	Hostname string
 }
 
+func getEnvOrDefault(envKey, defaultVal string) string {
+	if val := os.Getenv(envKey); val != "" {
+		return val
+	}
+	return defaultVal
+}
+
 func main() {
-	clientID := flag.String("client-id", "demo-client-corp", "Unique client account identifier")
-	endpoint := flag.String("endpoint", "http://127.0.0.1:8088/api/v1/telemetry/batch", "Aetheris ingestion endpoint")
-	logFile := flag.String("log-file", "./mock_client.log", "Log file path to watch and forward")
+	defaultClientID := getEnvOrDefault("AETHERIS_CLIENT_ID", "demo-client-corp")
+	defaultEndpoint := getEnvOrDefault("AETHERIS_ENDPOINT", "http://127.0.0.1:8088/api/v1/telemetry/batch")
+	defaultLogFile := getEnvOrDefault("AETHERIS_LOG_FILE", "./mock_client.log")
+	defaultAPIKey := getEnvOrDefault("AETHERIS_API_KEY", "")
+
+	clientID := flag.String("client-id", defaultClientID, "Unique client account identifier (env: AETHERIS_CLIENT_ID)")
+	endpoint := flag.String("endpoint", defaultEndpoint, "Aetheris ingestion endpoint (env: AETHERIS_ENDPOINT)")
+	logFile := flag.String("log-file", defaultLogFile, "Log file path to watch and forward (env: AETHERIS_LOG_FILE)")
+	apiKey := flag.String("api-key", defaultAPIKey, "Client authentication key (env: AETHERIS_API_KEY)")
 	flag.Parse()
 
 	hostname, err := os.Hostname()
 	if err != nil {
 		hostname = "edge-node"
 	}
+	if envNode := os.Getenv("NODE_NAME"); envNode != "" {
+		hostname = envNode + "/" + hostname
+	}
 
 	cfg := AgentConfig{
 		ClientID: *clientID,
 		Endpoint: *endpoint,
 		LogFile:  *logFile,
+		APIKey:   *apiKey,
 		Hostname: hostname,
 	}
 
-	log.Printf("[Aetheris Agent v1.0.0] Initialized for client: %s on host: %s", cfg.ClientID, cfg.Hostname)
-	log.Printf("[Aetheris Agent] Forwarding target: %s", cfg.Endpoint)
+	log.Printf("[Aetheris Agent v1.2.0] Initialized for client: %s on node/host: %s", cfg.ClientID, cfg.Hostname)
+	log.Printf("[Aetheris Agent] Ingestion target: %s", cfg.Endpoint)
+	log.Printf("[Aetheris Agent] Watching log target: %s", cfg.LogFile)
 
 	// Channel for batch ingestion
-	eventCh := make(chan TelemetryEvent, 1000)
+	eventCh := make(chan TelemetryEvent, 2000)
 
 	// Start log tailer
 	go tailLogFile(cfg, eventCh)
@@ -89,7 +107,7 @@ func tailLogFile(cfg AgentConfig, eventCh chan<- TelemetryEvent) {
 
 		fi, err := file.Stat()
 		if err == nil && fi.Size() < offset {
-			offset = 0 // file truncated / rotated
+			offset = 0 // file truncated or rotated
 		}
 
 		file.Seek(offset, io.SeekStart)
@@ -98,7 +116,6 @@ func tailLogFile(cfg AgentConfig, eventCh chan<- TelemetryEvent) {
 			n, err := file.Read(buf)
 			if n > 0 {
 				offset += int64(n)
-				// Create telemetry event from read chunk
 				event := TelemetryEvent{
 					ClientID:  cfg.ClientID,
 					Host:      cfg.Hostname,
@@ -122,7 +139,7 @@ func batchDispatcher(cfg AgentConfig, eventCh <-chan TelemetryEvent) {
 	defer ticker.Stop()
 
 	var batch []TelemetryEvent
-	client := &http.Client{Timeout: 5 * time.Second}
+	client := &http.Client{Timeout: 6 * time.Second}
 
 	for {
 		select {
@@ -153,7 +170,19 @@ func sendBatch(client *http.Client, cfg AgentConfig, events []TelemetryEvent) {
 		return
 	}
 
-	resp, err := client.Post(cfg.Endpoint, "application/json", bytes.NewBuffer(data))
+	req, err := http.NewRequest("POST", cfg.Endpoint, bytes.NewBuffer(data))
+	if err != nil {
+		log.Printf("[Agent Error] Request create failed: %v", err)
+		return
+	}
+
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("User-Agent", "Aetheris-EdgeAgent/1.2.0")
+	if cfg.APIKey != "" {
+		req.Header.Set("X-Aetheris-Key", cfg.APIKey)
+	}
+
+	resp, err := client.Do(req)
 	if err != nil {
 		log.Printf("[Agent Warning] Ingestion endpoint unreachable: %v", err)
 		return
@@ -162,5 +191,7 @@ func sendBatch(client *http.Client, cfg AgentConfig, events []TelemetryEvent) {
 
 	if resp.StatusCode == http.StatusOK {
 		log.Printf("[Agent Stream] Dispatched %d events to Core Engine", len(events))
+	} else {
+		log.Printf("[Agent Warning] Ingestion rejected with status %d", resp.StatusCode)
 	}
 }

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aetheris - Connexion Console de Sécurité</title>
+  <link rel="stylesheet" href="/static/css/horizon-aetheris.css">
+  <style>
+    .login-container {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: calc(100vh - 100px);
+      padding: 20px;
+    }
+    .login-box {
+      width: 440px;
+      background-color: #ffffff;
+      border: 1px solid var(--border-light);
+      border-top: 4px solid var(--color-orange);
+      border-radius: 6px;
+      padding: 36px 32px;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+    }
+    .form-group {
+      margin-bottom: 20px;
+    }
+    .form-label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 13px;
+      font-weight: bold;
+      color: var(--text-dark);
+    }
+    .form-input {
+      width: 100%;
+      padding: 10px 14px;
+      background: #ffffff;
+      border: 1px solid var(--border-light);
+      border-radius: 4px;
+      color: var(--text-dark);
+      font-family: var(--font-family);
+      font-size: 14px;
+    }
+    .form-input:focus {
+      outline: none;
+      border-color: var(--color-blue);
+      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
+    }
+    .error-banner {
+      background-color: #fee2e2;
+      border: 1px solid #fecaca;
+      color: #b91c1c;
+      padding: 10px 14px;
+      border-radius: 4px;
+      font-size: 13px;
+      margin-bottom: 20px;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="horizon-header">
+    <div class="brand-section">
+      <img src="/static/assets/aetheris.png" alt="Aetheris Logo" class="brand-logo" onerror="this.style.display='none'">
+      <div class="brand-title">Aetheris <span>Console</span></div>
+    </div>
+  </header>
+
+  <div class="login-container">
+    <div class="login-box">
+      <div style="text-align: center; margin-bottom: 24px;">
+        <h2 style="font-size: 20px; font-weight: bold; color: var(--text-dark);">Authentification Console</h2>
+        <p style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">Accès Administrateur & Auditeur</p>
+      </div>
+
+      {% if error %}
+      <div class="error-banner">
+        {{ error }}
+      </div>
+      {% endif %}
+
+      <form action="/login" method="POST">
+        <div class="form-group">
+          <label class="form-label">Espace / Domaine</label>
+          <input type="text" class="form-input" value="Espace Principal" readonly style="background-color: #f1f5f9;">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Identifiant Administrateur</label>
+          <input type="text" class="form-input" name="username" placeholder="admin" required autofocus>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Mot de passe</label>
+          <input type="password" class="form-input" name="password" placeholder="Mot de passe" required>
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="width: 100%; padding: 12px; font-size: 14px; margin-top: 8px;">
+          Se Connecter à la Console
+        </button>
+      </form>
+
+      <div style="margin-top: 24px; text-align: center; font-size: 12px; color: var(--text-muted);">
+        Aetheris Zero-Trust Security Sentinel &bull; v1.3.0
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>

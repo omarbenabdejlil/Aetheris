@@ -1,9 +1,43 @@
-2026-11-27 15:25:33,534 [INFO] aetheris.config: Loaded unified configuration from: /home/u268710/aetheris/aetheris.yaml
-2026-11-27 15:25:33,554 [INFO] aetheris.storage.elasticsearch: Connecting to Elasticsearch at http://localhost:9200...
-2026-11-27 15:25:38,560 [WARNING] aetheris.storage.elasticsearch: ES Connection error on GET /: <urlopen error timed out>
-2026-11-27 15:25:38,561 [WARNING] aetheris.storage.elasticsearch: Elasticsearch ping failed. Ingestion will buffer in memory until cluster is up.
-INFO:     Started server process [154761]
+2026-12-01 12:11:23,348 [INFO] aetheris.config: Loaded unified configuration from: /home/u268710/aetheris/aetheris.yaml
+2026-12-01 12:11:23,411 [INFO] aetheris.auth.db: Connected to PostgreSQL database: postgresql://postgres:postgres@localhost:5432/aetheris_db
+2026-12-01 12:11:23,483 [INFO] aetheris.storage.elasticsearch: Connecting to Elasticsearch at https://es.ismailsaghraoui.com...
+2026-12-01 12:11:23,714 [INFO] aetheris.storage.elasticsearch: Elasticsearch cluster connected: elasticsearch (v9.5.7)
+2026-12-01 12:11:24,178 [INFO] aetheris.storage.elasticsearch: Elasticsearch ILM policy 'aetheris-ilm-policy' verified/created.
+2026-12-01 12:11:24,346 [INFO] aetheris.storage.elasticsearch: Elasticsearch Index Template 'aetheris-telemetry-template' verified/created.
+INFO:     Started server process [180261]
 INFO:     Waiting for application startup.
 INFO:     Application startup complete.
 INFO:     Uvicorn running on http://0.0.0.0:8088 (Press CTRL+C to quit)
-INFO:     127.0.0.1:39120 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40004 - "POST /api/v1/admission/license/create?client_id=client-banque&name=Banque%20Populaire&tier=ENTERPRISE&duration_days=365&password=BanqueSecret2026! HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36736 - "POST /api/v1/admission/license/extend?client_id=client-banque&extra_days=30 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39510 - "POST /login HTTP/1.1" 302 Found
+INFO:     127.0.0.1:39396 - "GET /dashboard HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49668 - "GET /login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55360 - "GET /static/assets/aetheris.png HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:49668 - "GET /static/css/horizon-aetheris.css HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:61629 - "POST /login HTTP/1.1" 302 Found
+INFO:     127.0.0.1:61629 - "GET /dashboard HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50655 - "POST /api/v1/admission/license/create?client_id=bna-bank&name=bna-bank&tier=TRIAL&duration_days=365&password=bna2026&environment=production HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50655 - "GET /dashboard HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53810 - "GET /logout HTTP/1.1" 302 Found
+INFO:     127.0.0.1:53810 - "GET /login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62843 - "POST /login HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:62843 - "POST /login HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:63491 - "POST /login HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:51097 - "POST /login HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:58760 - "POST /login HTTP/1.1" 302 Found
+INFO:     127.0.0.1:58760 - "GET /dashboard HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55788 - "GET /dashboard HTTP/1.1" 302 Found
+INFO:     127.0.0.1:55788 - "GET /login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55788 - "GET /static/css/horizon-aetheris.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55788 - "GET /static/assets/aetheris.png HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52203 - "GET /dashboard HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51461 - "POST /api/v1/admission/license/create?client_id=uib&name=uib&tier=ENTERPRISE&duration_days=365&password=uib2026&environment=production HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51461 - "GET /dashboard HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56360 - "POST /api/v1/admission/license/extend?client_id=uib&extra_days=365 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56360 - "GET /dashboard HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56360 - "GET /logout HTTP/1.1" 302 Found
+INFO:     127.0.0.1:56360 - "GET /login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51899 - "POST /login HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:51118 - "POST /login HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:51118 - "POST /login HTTP/1.1" 401 Unauthorized

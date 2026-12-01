@@ -1,0 +1,47 @@
+{{- if eq .Values.mode "sidecar" -}}
+# ==============================================================================
+# Sidecar Mode Reference Snippet
+# If mode=sidecar is chosen, this ConfigMap generates the copy-paste YAML snippet
+# for the client to inject into their application Deployment/Pod manifest.
+# ==============================================================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "aetheris-agent.fullname" . }}-sidecar-snippet
+  labels:
+    {{- include "aetheris-agent.labels" . | nindent 4 }}
+data:
+  sidecar-container.yaml: |
+    # Add this container under spec.template.spec.containers in your Deployment:
+    - name: aetheris-agent-sidecar
+      image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+      imagePullPolicy: {{ .Values.image.pullPolicy }}
+      env:
+        - name: AETHERIS_CLIENT_ID
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "aetheris-agent.fullname" . }}-secret
+              key: AETHERIS_CLIENT_ID
+        - name: AETHERIS_ENDPOINT
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "aetheris-agent.fullname" . }}-secret
+              key: AETHERIS_ENDPOINT
+        - name: AETHERIS_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "aetheris-agent.fullname" . }}-secret
+              key: AETHERIS_API_KEY
+        - name: AETHERIS_LOG_FILE
+          value: "{{ .Values.sidecar.logPath }}"
+      resources:
+        {{- toYaml .Values.resources | nindent 8 }}
+      volumeMounts:
+        - name: {{ .Values.sidecar.sharedVolumeName }}
+          mountPath: /var/log/app
+          readOnly: true
+    # Ensure your pod has the shared volume:
+    # volumes:
+    #   - name: {{ .Values.sidecar.sharedVolumeName }}
+    #     emptyDir: {}
+{{- end }}

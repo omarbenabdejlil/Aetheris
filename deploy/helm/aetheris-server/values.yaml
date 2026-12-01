@@ -1,0 +1,85 @@
+# ==============================================================================
+# Aetheris Server Production Helm Values
+# Deploys Aetheris Engine (API + Web Console) + PostgreSQL Database
+# ==============================================================================
+
+replicaCount: 2
+
+image:
+  repository: aetheris/engine
+  pullPolicy: IfNotPresent
+  tag: "1.3.0"
+
+service:
+  type: ClusterIP
+  port: 8088
+
+ingress:
+  enabled: true
+  className: "nginx"
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    nginx.ingress.kubernetes.io/proxy-body-size: "50m"
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+  hosts:
+    - host: console.aetheris.io
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: aetheris-console-tls
+      hosts:
+        - console.aetheris.io
+
+# PostgreSQL Configuration: Bundled Production StatefulSet
+postgresql:
+  enabled: true
+  image:
+    repository: postgres
+    tag: "15-alpine"
+  auth:
+    username: "aetheris_user"
+    password: "AetherisSecurePGPassword2026!"
+    database: "aetheris_db"
+  persistence:
+    enabled: true
+    size: 20Gi
+    storageClass: ""
+  resources:
+    limits:
+      cpu: 1000m
+      memory: 1024Mi
+    requests:
+      cpu: 250m
+      memory: 256Mi
+
+# Optional external PostgreSQL (if postgresql.enabled is false)
+externalPostgres:
+  url: ""
+
+# Remote Elasticsearch Data Streams Configuration
+elasticsearch:
+  url: "https://es.ismailsaghraoui.com"
+  username: "aetheris"
+  password: "aetheris-omar@#"
+  verifyTls: false
+
+# Notification Webhooks
+webhooks:
+  teams: "https://tender-nebula-77.webhook.cool"
+  slack: "https://tender-nebula-77.webhook.cool"
+  discord: "https://tender-nebula-77.webhook.cool"
+
+resources:
+  limits:
+    cpu: 1000m
+    memory: 1024Mi
+  requests:
+    cpu: 200m
+    memory: 256Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 8
+  targetCPUUtilizationPercentage: 75

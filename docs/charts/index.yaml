@@ -1,0 +1,58 @@
+apiVersion: v1
+entries:
+  aetheris-agent:
+  - annotations:
+      artifacthub.io/category: security
+      artifacthub.io/license: Apache-2.0
+    apiVersion: v2
+    appVersion: 1.2.0
+    created: "2026-12-01T16:48:54.035465423+01:00"
+    description: Production Edge Agent for Aetheris AI-Native Threat & Anomaly Platform
+    digest: 527c191ba94da13dea0da6c3d4f3b433aca7a8448516e9e1df463b7e8815eef8
+    home: https://github.com/omarbenabdejlil/Aetheris
+    icon: https://raw.githubusercontent.com/omarbenabdejlil/Aetheris/main/docs/assets/aetheris.png
+    keywords:
+    - observability
+    - security
+    - telemetry
+    - threat-detection
+    - logging
+    - daemonset
+    - sidecar
+    maintainers:
+    - email: omar@aetheris.io
+      name: Omar Ben Abdejlil
+    name: aetheris-agent
+    type: application
+    urls:
+    - https://raw.githubusercontent.com/omarbenabdejlil/Aetheris/main/docs/charts/aetheris-agent-1.2.0.tgz
+    version: 1.2.0
+  aetheris-server:
+  - annotations:
+      artifacthub.io/category: security
+      artifacthub.io/license: Apache-2.0
+    apiVersion: v2
+    appVersion: 1.3.0
+    created: "2026-12-01T16:48:54.036748096+01:00"
+    description: Production Platform Helm Chart for Aetheris Sentinel Core (Engine,
+      Web UI & PostgreSQL)
+    digest: eb74746b7fef7e63c24f39a4fa770a8b7f49ddc2cf760b63a51606c7be80575a
+    home: https://github.com/omarbenabdejlil/Aetheris
+    icon: https://raw.githubusercontent.com/omarbenabdejlil/Aetheris/main/docs/assets/aetheris.png
+    keywords:
+    - aetheris
+    - observability
+    - security
+    - siem
+    - threat-detection
+    - postgresql
+    - elasticsearch
+    maintainers:
+    - email: omar@aetheris.io
+      name: Omar Ben Abdejlil
+    name: aetheris-server
+    type: application
+    urls:
+    - https://raw.githubusercontent.com/omarbenabdejlil/Aetheris/main/docs/charts/aetheris-server-1.3.0.tgz
+    version: 1.3.0
+generated: "2026-12-01T16:48:54.034878416+01:00"

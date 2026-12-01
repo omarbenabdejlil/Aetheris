@@ -52,6 +52,7 @@ class ElasticsearchDataStreamClient:
         self._is_running = True
         self.indexed_count = 0
         self.is_connected = False
+        self.cluster_info: Dict[str, Any] = {}
 
         if self.endpoint:
             self._start_background_worker()
@@ -67,7 +68,10 @@ class ElasticsearchDataStreamClient:
         return ctx
 
     def _build_headers(self) -> Dict[str, str]:
-        headers = {"Content-Type": "application/json"}
+        headers = {
+            "Content-Type": "application/json",
+            "User-Agent": "curl/8.5.0"
+        }
         if self.api_key:
             headers["Authorization"] = f"ApiKey {self.api_key}"
         elif self.username and self.password:
@@ -89,7 +93,7 @@ class ElasticsearchDataStreamClient:
 
         req = urllib.request.Request(url, data=data, headers=headers, method=method)
         try:
-            with urllib.request.urlopen(req, timeout=5, context=self.ssl_context) as resp:
+            with urllib.request.urlopen(req, timeout=8, context=self.ssl_context) as resp:
                 body = resp.read().decode("utf-8")
                 return json.loads(body) if body else {}
         except urllib.error.HTTPError as err:
@@ -109,9 +113,15 @@ class ElasticsearchDataStreamClient:
         if not info:
             logger.warning("Elasticsearch ping failed. Ingestion will buffer in memory until cluster is up.")
             self.is_connected = False
+            self.cluster_info = {}
             return False
 
         self.is_connected = True
+        self.cluster_info = {
+            "cluster_name": info.get("cluster_name", "Inconnu"),
+            "version": info.get("version", {}).get("number", "N/A"),
+            "tagline": info.get("tagline", "")
+        }
         logger.info(f"Elasticsearch cluster connected: {info.get('cluster_name', 'default')} (v{info.get('version', {}).get('number')})")
 
         # 1. Put ILM Policy
@@ -178,7 +188,7 @@ class ElasticsearchDataStreamClient:
 
         req = urllib.request.Request(url, data=bulk_data.encode("utf-8"), headers=headers, method="POST")
         try:
-            with urllib.request.urlopen(req, timeout=5, context=self.ssl_context) as resp:
+            with urllib.request.urlopen(req, timeout=8, context=self.ssl_context) as resp:
                 if resp.status == 200:
                     self.indexed_count += len(batch)
                     logger.debug(f"Indexed {len(batch)} items to Elasticsearch Data Streams.")

@@ -1,0 +1,27 @@
+[Unit]
+Description=Aetheris Edge Telemetry Agent
+Documentation=https://aetheris.io
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+EnvironmentFile=-/etc/aetheris/agent.env
+ExecStart=/usr/local/bin/aetheris-agent \
+    --client-id=${AETHERIS_CLIENT_ID} \
+    --endpoint=${AETHERIS_ENDPOINT} \
+    --log-file=${AETHERIS_LOG_FILE} \
+    --api-key=${AETHERIS_API_KEY}
+Restart=always
+RestartSec=5s
+LimitNOFILE=65536
+
+# Sandboxing and security
+ProtectSystem=full
+ProtectHome=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

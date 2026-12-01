@@ -10,6 +10,31 @@ DEFAULT_CONFIG_PATH = os.path.join(
     "aetheris.yaml"
 )
 
+DEFAULT_ENV_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+    ".env"
+)
+
+def load_dotenv(dotenv_path: str = DEFAULT_ENV_PATH):
+    """Loads key=value pairs from .env into os.environ if not already present."""
+    if os.path.exists(dotenv_path):
+        try:
+            with open(dotenv_path, "r", encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if not line or line.startswith("#") or "=" not in line:
+                        continue
+                    key, val = line.split("=", 1)
+                    key = key.strip()
+                    val = val.strip().strip("'\"")
+                    if key not in os.environ:
+                        os.environ[key] = val
+        except Exception as e:
+            logger.warning(f"Could not load .env from {dotenv_path}: {e}")
+
+# Load .env at module import
+load_dotenv()
+
 class UnifiedConfig:
     """Loads and provides typed access to the single unified aetheris.yaml configuration file."""
 
@@ -39,6 +64,15 @@ class UnifiedConfig:
     def server_port(self) -> int:
         return int(self.data.get("server", {}).get("port") or os.getenv("SERVER_PORT", 8088))
 
+    @property
+    def postgres_enabled(self) -> bool:
+        return self.data.get("storage", {}).get("postgres", {}).get("enabled", True)
+
+    @property
+    def postgres_url(self) -> str:
+        pg_cfg = self.data.get("storage", {}).get("postgres", {})
+        return os.getenv("POSTGRES_URL") or os.getenv("DATABASE_URL") or pg_cfg.get("url", "")
+
     # Elasticsearch
     @property
     def elasticsearch_enabled(self) -> bool:
@@ -50,8 +84,16 @@ class UnifiedConfig:
         return os.getenv("ELASTICSEARCH_URL") or (es_cfg.get("url") if es_cfg.get("enabled", True) else "")
 
     @property
-    def elasticsearch_auth(self) -> Dict[str, Any]:
-        return self.data.get("storage", {}).get("elasticsearch", {}).get("auth", {})
+    def elasticsearch_user(self) -> str:
+        return os.getenv("ELASTIC_USER") or self.data.get("storage", {}).get("elasticsearch", {}).get("auth", {}).get("username", "")
+
+    @property
+    def elasticsearch_password(self) -> str:
+        return os.getenv("ELASTIC_PASSWORD") or self.data.get("storage", {}).get("elasticsearch", {}).get("auth", {}).get("password", "")
+
+    @property
+    def elasticsearch_api_key(self) -> str:
+        return os.getenv("ELASTIC_API_KEY") or self.data.get("storage", {}).get("elasticsearch", {}).get("auth", {}).get("api_key", "")
 
     @property
     def elasticsearch_verify_tls(self) -> bool:

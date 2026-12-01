@@ -1,0 +1,75 @@
+# ==============================================================================
+# Aetheris Agent Helm Values
+# Dual-Mode Deployment: DaemonSet (Cluster-Wide) or Sidecar (Application-Scoped)
+# ==============================================================================
+
+# Deployment Mode: "daemonset" (recommended for entire cluster) or "sidecar"
+mode: daemonset
+
+# Client Credentials and Ingestion Endpoint
+aetheris:
+  # Ingestion Gateway endpoint
+  endpoint: "https://api.aetheris.io/api/v1/telemetry/batch"
+  # Client unique tenant identifier (must match approved client in Aetheris Console)
+  clientId: "conf-demo-corp"
+  # Client HMAC API key for authenticated ingestion (optional if IP admission is used)
+  apiKey: "aeth_live_8f3a9e21bc074d6e901a55f8"
+
+image:
+  repository: aetheris/agent
+  pullPolicy: IfNotPresent
+  tag: "1.2.0"
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+
+rbac:
+  # Create ClusterRole and ClusterRoleBinding for node and pod metadata reading
+  create: true
+
+podAnnotations: {}
+
+podSecurityContext: {}
+
+securityContext:
+  readOnlyRootFilesystem: false
+  runAsNonRoot: false
+  capabilities:
+    drop:
+      - ALL
+
+# DaemonSet specific settings
+daemonset:
+  # Path to scrape on the host node
+  logPath: "/var/log/pods"
+  # Tolerations to allow running on master/control-plane nodes if desired
+  tolerations:
+    - effect: NoSchedule
+      key: node-role.kubernetes.io/master
+      operator: Exists
+    - effect: NoSchedule
+      key: node-role.kubernetes.io/control-plane
+      operator: Exists
+  nodeSelector: {}
+  affinity: {}
+
+# Sidecar specific settings (used if mode: sidecar)
+sidecar:
+  # Path to the shared application log file inside the pod
+  logPath: "/var/log/app/access.log"
+  # Name of the shared volume inside the pod
+  sharedVolumeName: "app-logs"
+
+resources:
+  limits:
+    cpu: 100m
+    memory: 64Mi
+  requests:
+    cpu: 20m
+    memory: 32Mi

@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aetheris - {% if user and user.role == 'client' %}Portail Client ({{ user.client_id }}){% else %}Console d'Administration & Licences{% endif %}</title>
+  <link rel="stylesheet" href="/static/css/horizon-aetheris.css">
+  <style>
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+    .sidebar-nav li { cursor: pointer; }
+    .form-row { display: flex; gap: 15px; margin-bottom: 15px; flex-wrap: wrap; }
+    .form-group { flex: 1; min-width: 200px; }
+    .form-group label { display: block; font-size: 12px; font-weight: bold; margin-bottom: 5px; color: var(--text-dark); }
+    .form-group input, .form-group select { width: 100%; padding: 8px 12px; border: 1px solid var(--border-light); border-radius: 4px; font-size: 13px; font-family: Arial, sans-serif; }
+    .btn-create { background-color: var(--color-blue); color: #fff; padding: 8px 18px; border-radius: 4px; font-weight: bold; border: none; cursor: pointer; }
+    .btn-create:hover { background-color: var(--color-blue-hover); }
+    .btn-extend { background-color: #0284c7; color: #fff; padding: 4px 10px; font-size: 11px; border-radius: 3px; border: none; cursor: pointer; margin-left: 4px; }
+    .btn-extend:hover { background-color: #0369a1; }
+    .alert-box { padding: 12px 18px; background-color: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; border-radius: 4px; margin-bottom: 20px; display: none; }
+    .license-badge-card { background: #f8fafc; border: 1px solid var(--border-light); border-radius: 6px; padding: 18px; margin-bottom: 20px; }
+    .license-token-box { font-family: var(--font-mono); font-size: 11px; background: #0f172a; color: #38bdf8; padding: 10px; border-radius: 4px; word-break: break-all; margin-top: 8px; }
+  </style>
+</head>
+<body>
+
+  <!-- Barre Supérieure -->
+  <header class="horizon-header">
+    <div class="brand-section">
+      <img src="/static/assets/aetheris.png" alt="Aetheris Logo" class="brand-logo" onerror="this.style.display='none'">
+      <div class="brand-title">Aetheris <span>{% if user and user.role == 'client' %}Client Portal{% else %}Console{% endif %}</span></div>
+    </div>
+    <div class="header-meta">
+      <div class="tenant-selector">
+        {% if user and user.role == 'client' %}
+        Tenant Client : <strong style="color: #38bdf8;">{{ user.client_id }}</strong>
+        {% else %}
+        Espace : <strong>Principal (Multi-Tenant)</strong> &nbsp;|&nbsp; BDD :
+        {% if admission_db.is_postgres_connected %}
+        <strong style="color: #16a34a;">PostgreSQL (Connecté)</strong>
+        {% else %}
+        <strong style="color: #ea580c;">{{ admission_db.engine_type }}</strong>
+        {% endif %}
+        {% endif %}
+      </div>
+      <div class="user-badge" style="display: flex; align-items: center; gap: 10px;">
+        <span>{{ user.username if user else 'admin' }} ({% if user and user.role == 'client' %}Client Tenant{% else %}Super-Admin{% endif %})</span>
+        <a href="/logout" style="color: #ffffff; text-decoration: underline; font-size: 11px; margin-left: 8px;">Déconnexion</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="horizon-layout">
+    <!-- Menu Latéral Interactif -->
+    <aside class="horizon-sidebar">
+      <div class="sidebar-heading">Observabilité & Données</div>
+      <ul class="sidebar-nav">
+        <li class="nav-item active" onclick="switchTab('tab-threats', this)">
+          <a><span class="icon">&#9658;</span> {% if user and user.role == 'client' %}Mes Alertes & Menaces{% else %}Tableau de Bord & Alertes{% endif %}</a>
+        </li>
+        {% if user and user.role == 'client' %}
+        <li class="nav-item" onclick="switchTab('tab-my-license', this)">
+          <a><span class="icon">&#9658;</span> Ma Licence & Quota</a>
+        </li>
+        {% else %}
+        <li class="nav-item" onclick="switchTab('tab-storage', this)">
+          <a><span class="icon">&#9658;</span> Elasticsearch Data Streams</a>
+        </li>
+        {% endif %}
+      </ul>
+
+      {% if not user or user.role != 'client' %}
+      <div class="sidebar-heading">Gestion Licences & Clients</div>
+      <ul class="sidebar-nav">
+        <li class="nav-item" onclick="switchTab('tab-clients', this)">
+          <a><span class="icon">&#9658;</span> Générateur & Gestion Licences</a>
+        </li>
+        <li class="nav-item" onclick="switchTab('tab-keys', this)">
+          <a><span class="icon">&#9658;</span> Clés d'API & Utilisateurs</a>
+        </li>
+      </ul>
+      {% endif %}
+
+      <div class="sidebar-footer">
+        <strong>Aetheris Engine v1.3.1</strong><br/>
+        {% if user and user.role == 'client' %}Espace Client Isolé{% else %}Zero-Trust Core Sentinel{% endif %}
+      </div>
+    </aside>
+
+    <!-- Contenu Principal -->
+    <main class="horizon-content">
+
+      <div id="action-notification" class="alert-box">Action effectuée avec succès !</div>
+
+      <!-- =================================================================== -->
+      <!-- ONGLET 1 : ALERTES & MENACES (Filtré par client si compte client)   -->
+      <!-- =================================================================== -->
+      <div id="tab-threats" class="tab-content active">
+        <div class="horizon-breadcrumbs">
+          <span>{% if user and user.role == 'client' %}Espace Client ({{ user.client_id }}){% else %}Plateforme Globale{% endif %}</span> &gt;
+          <span class="active">Alertes & Détection d'Anomalies</span>
+        </div>
+
+        <div class="metrics-row">
+          <div class="metric-card success">
+            <div class="metric-label">Ingestion Télémétrie</div>
+            <div class="metric-value" style="color: var(--color-success);">ACTIF</div>
+            <div class="metric-subtitle">Statut Opérationnel Nominal</div>
+          </div>
+
+          <div class="metric-card warning">
+            <div class="metric-label">{% if user and user.role == 'client' %}Mes Alertes{% else %}Anomalies Totales{% endif %}</div>
+            <div class="metric-value" id="threats-count">{{ alerts|length }}</div>
+            <div class="metric-subtitle">Corrélation temps réel</div>
+          </div>
+
+          {% if not user or user.role != 'client' %}
+          <div class="metric-card">
+            <div class="metric-label">Clients Enregistrés</div>
+            <div class="metric-value" id="clients-count">{{ clients|length }}</div>
+            <div class="metric-subtitle">Environnements connectés</div>
+          </div>
+          {% else %}
+          <div class="metric-card">
+            <div class="metric-label">Niveau de Licence</div>
+            <div class="metric-value" style="font-size: 22px; color: var(--color-blue);">{{ client_data.license_tier if client_data else 'ENTERPRISE' }}</div>
+            <div class="metric-subtitle">{{ client_data.days_left if client_data else 365 }} jours restants</div>
+          </div>
+          {% endif %}
+
+          <div class="metric-card">
+            <div class="metric-label">Stockage Elastic</div>
+            {% if es_client.is_connected %}
+            <div class="metric-value" style="font-size: 22px; color: var(--color-success);">CONNECTÉ</div>
+            <div class="metric-subtitle">{{ es_client.cluster_info.cluster_name }} &bull; v{{ es_client.cluster_info.version }}</div>
+            {% else %}
+            <div class="metric-value" style="font-size: 20px; color: var(--color-critical);">DÉCONNECTÉ</div>
+            <div class="metric-subtitle">En attente d'URL & Cluster</div>
+            {% endif %}
+          </div>
+        </div>
+
+        <section class="horizon-panel">
+          <div class="panel-header">
+            <div class="panel-title">
+              {% if user and user.role == 'client' %}
+              🚨 Alertes de Sécurité & Performance sur votre Infrastructure ({{ user.client_id }})
+              {% else %}
+              🚨 Flux Global des Alertes et Anomalies Détectées
+              {% endif %}
+            </div>
+            <button class="btn btn-primary" onclick="location.reload()">Rafraîchir</button>
+          </div>
+          <table class="horizon-table">
+            <thead>
+              <tr>
+                <th>Sévérité</th>
+                <th>Type d'Anomalie</th>
+                <th>Client Source</th>
+                <th>Machine / Origine</th>
+                <th>Date & Heure</th>
+                <th>Action de Remédiation</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% if alerts %}
+                {% for alert in alerts %}
+                <tr>
+                  <td>
+                    <span class="badge {% if alert.severity == 'CRITICAL' %}badge-critical{% else %}badge-high{% endif %}">
+                      {{ alert.severity }}
+                    </span>
+                  </td>
+                  <td><strong>{{ alert.title }}</strong></td>
+                  <td><span class="code-inline">{{ alert.client_id }}</span></td>
+                  <td><span class="code-inline">{{ alert.source_host }}</span></td>
+                  <td style="color: var(--text-muted); font-size: 13px;">{{ alert.timestamp }}</td>
+                  <td style="color: var(--color-orange); font-size: 13px;">{{ alert.remediation }}</td>
+                </tr>
+                {% endfor %}
+              {% else %}
+                <tr>
+                  <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 30px;">
+                    Aucune anomalie active pour ce tenant. Tout fonctionne nominalement !
+                  </td>
+                </tr>
+              {% endif %}
+            </tbody>
+          </table>
+        </section>
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- ONGLET CLIENT SPÉCIFIQUE : MA LICENCE & QUOTAS                      -->
+      <!-- =================================================================== -->
+      {% if user and user.role == 'client' %}
+      <div id="tab-my-license" class="tab-content">
+        <div class="horizon-breadcrumbs">
+          <span>Espace Client</span> &gt; <span class="active">Ma Licence Cryptographique & Quotas</span>
+        </div>
+
+        <div class="horizon-panel" style="padding: 24px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--border-light); padding-bottom: 15px; margin-bottom: 20px;">
+            <div>
+              <h3 style="font-size: 18px; color: var(--text-dark);">Licence Officielle Aetheris Sentinel</h3>
+              <p style="color: var(--text-muted); font-size: 13px;">Délivrée à : <strong>{{ client_data.name if client_data else user.client_id }}</strong></p>
+            </div>
+            <div>
+              <span class="badge badge-approved" style="font-size: 13px; padding: 6px 14px;">
+                {{ client_data.license_tier if client_data else 'ENTERPRISE' }} ACTIF
+              </span>
+            </div>
+          </div>
+
+          <div class="storage-grid" style="padding: 0; margin-bottom: 24px;">
+            <div class="storage-box">
+              <h4>Validité & Expiration</h4>
+              <p>
+                Jours restants : <strong style="color: var(--color-success); font-size: 18px;">{{ client_data.days_left if client_data else 365 }} jours</strong><br/>
+                Statut : <strong>{% if client_data and client_data.is_expired %}<span style="color: red;">Expirée</span>{% else %}Actif & Valide{% endif %}</strong><br/>
+                Quota Nœuds/Agents : <strong>{{ client_data.max_nodes if client_data else 50 }} instances max</strong>
+              </p>
+            </div>
+
+            <div class="storage-box orange">
+              <h4>Fonctionnalités Activées</h4>
+              <p>
+                &bull; Ingestion Data Streams Elasticsearch sécurisée<br/>
+                &bull; Détection temps réel Brute-Force & Credential Stuffing<br/>
+                &bull; Analyse dynamique des dérives de latence (P95/P99)<br/>
+                &bull; Alertes multi-canaux (Teams, Slack, Discord)
+              </p>
+            </div>
+          </div>
+
+          <div>
+            <label style="font-weight: bold; font-size: 13px;">Jeton de Licence Cryptographique (Signature HMAC-SHA256) :</label>
+            <div class="license-token-box">{{ client_data.license_key if client_data else 'AETH-V1.eyJ1aWQiOiJkZW1vIn0.sig' }}</div>
+            <p style="font-size: 12px; color: var(--text-muted); margin-top: 6px;">Ce jeton est scellé par l'autorité Aetheris. Toute modification invalide la licence.</p>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- =================================================================== -->
+      <!-- ONGLET 2 : ELASTICSEARCH DATA STREAMS (ADMIN)                       -->
+      <!-- =================================================================== -->
+      {% if not user or user.role != 'client' %}
+      <div id="tab-storage" class="tab-content">
+        <div class="horizon-breadcrumbs">
+          <span>Stockage</span> &gt; <span class="active">Elasticsearch Data Streams & Politiques ILM</span>
+        </div>
+
+        {% if not es_client.is_connected %}
+        <div style="background-color: #fee2e2; border: 1px solid #fca5a5; color: #991b1b; padding: 16px 20px; border-radius: 6px; margin-bottom: 24px; display: flex; align-items: center; justify-content: space-between;">
+          <div>
+            <strong style="font-size: 15px;">&#9888; Aucun cluster Elasticsearch connecté actuellement</strong>
+            <p style="margin-top: 4px; font-size: 13px; color: #b91c1c;">
+              L'URL configurée (<code>{{ config.elasticsearch_url or 'Non renseignée' }}</code>) est injoignable ou en attente de déploiement.
+            </p>
+          </div>
+          <button class="btn btn-primary" onclick="bootstrapElastic()">Tester la Connexion</button>
+        </div>
+        {% else %}
+        <div style="background-color: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; padding: 16px 20px; border-radius: 6px; margin-bottom: 24px; display: flex; align-items: center; justify-content: space-between;">
+          <div>
+            <strong style="font-size: 15px;">&#10004; Cluster Elasticsearch en ligne et synchronisé</strong>
+            <p style="margin-top: 4px; font-size: 13px; color: #047857;">
+              Connecté à <code>{{ config.elasticsearch_url }}</code> &bull; Cluster : <strong>{{ es_client.cluster_info.cluster_name }}</strong> (v{{ es_client.cluster_info.version }}) &bull; Événements indexés : <strong>{{ es_client.indexed_count }}</strong>
+            </p>
+          </div>
+          <button class="btn btn-primary" onclick="bootstrapElastic()">Réinitialiser Templates & ILM</button>
+        </div>
+        {% endif %}
+
+        <div class="horizon-panel">
+          <div class="panel-header">
+            <div class="panel-title">État Réel des Flux de Données (Data Streams)</div>
+            <div style="font-size: 13px; color: var(--text-muted);">
+              Endpoint cible : <code>{{ config.elasticsearch_url or 'Non configuré' }}</code>
+            </div>
+          </div>
+
+          <table class="horizon-table">
+            <thead>
+              <tr>
+                <th>Nom du Data Stream</th>
+                <th>Type de Données</th>
+                <th>Nombre de Shards</th>
+                <th>Compression</th>
+                <th>Cycle de Vie (ILM)</th>
+                <th>Statut du Flux</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="code-inline">logs-aetheris.*</span></td>
+                <td>Logs & Télémétrie brute des clients</td>
+                <td>1 Shard Primaire, 1 Réplica</td>
+                <td><span class="badge" style="background-color: #e0f2fe; color: #0369a1;">best_compression (-40%)</span></td>
+                <td>Hot &rarr; Warm (7j) &rarr; Cold (30j) &rarr; Delete (90j)</td>
+                <td>
+                  {% if es_client.is_connected %}
+                  <span class="badge badge-approved">ACTIF SUR CLUSTER</span>
+                  {% else %}
+                  <span class="badge badge-revoked">DÉCONNECTÉ (Attente Cluster)</span>
+                  {% endif %}
+                </td>
+              </tr>
+              <tr>
+                <td><span class="code-inline">alerts-aetheris.*</span></td>
+                <td>Incidents & Alertes de sécurité corrélées</td>
+                <td>1 Shard Primaire, 1 Réplica</td>
+                <td><span class="badge" style="background-color: #e0f2fe; color: #0369a1;">best_compression</span></td>
+                <td>Conservation 90 jours</td>
+                <td>
+                  {% if es_client.is_connected %}
+                  <span class="badge badge-approved">ACTIF SUR CLUSTER</span>
+                  {% else %}
+                  <span class="badge badge-revoked">DÉCONNECTÉ (Attente Cluster)</span>
+                  {% endif %}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="storage-grid">
+            <div class="storage-box">
+              <h4>Règle d'or : Sharding Optimisé</h4>
+              <p>
+                Aetheris force <strong>1 seul shard primaire</strong> par flux de client.
+                Cela évite la fragmentation de mémoire JVM dans Elasticsearch.
+              </p>
+            </div>
+            <div class="storage-box orange">
+              <h4>Cycle de Vie Automatisé (ILM)</h4>
+              <p>
+                Rollover automatique dès qu'un shard atteint <strong>30 Go</strong> ou <strong>7 jours</strong>.
+                Force merge en 1 seul segment en phase Warm pour libérer la RAM.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- ONGLET 3 : GESTION DES LICENCES & CLIENTS (ADMIN)                   -->
+      <!-- =================================================================== -->
+      <div id="tab-clients" class="tab-content">
+        <div class="horizon-breadcrumbs">
+          <span>Administration</span> &gt; <span class="active">Générateur de Licences & Comptes Clients</span>
+        </div>
+
+        <!-- Formulaire de création de client + génération de licence cryptographique -->
+        <div class="horizon-panel" style="padding: 24px; margin-bottom: 24px;">
+          <h4 style="margin-bottom: 15px; color: var(--text-dark);">Générer une Nouvelle Licence & Créer un Compte Client</h4>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Identifiant Client Unique (ex: client-banque-01)</label>
+              <input type="text" id="new-client-id" placeholder="client-banque-01">
+            </div>
+            <div class="form-group">
+              <label>Nom de l'Entreprise / Organisation</label>
+              <input type="text" id="new-client-name" placeholder="Banque Centrale SAS">
+            </div>
+            <div class="form-group">
+              <label>Niveau de Licence (Tier)</label>
+              <select id="new-client-tier">
+                <option value="ENTERPRISE">ENTERPRISE (Illimité, Toutes fonctionnalités)</option>
+                <option value="PRO">PRO (50 nœuds max, Détection complète)</option>
+                <option value="TRIAL">TRIAL (30 jours, 10 nœuds max)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Durée de la Licence (Jours)</label>
+              <input type="number" id="new-client-duration" value="365">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Mot de passe pour l'accès du Client à son Dashboard (Optionnel)</label>
+              <input type="password" id="new-client-password" placeholder="Mot de passe du compte client">
+            </div>
+            <div class="form-group">
+              <label>Environnement Déployé</label>
+              <select id="new-client-env">
+                <option value="production">Production</option>
+                <option value="staging">Staging / Test</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn-create" onclick="registerNewClientWithLicense()">Générer la Licence & Créer le Client</button>
+        </div>
+
+        <section class="horizon-panel">
+          <div class="panel-header">
+            <div class="panel-title">Parc des Licences Clients Actives</div>
+          </div>
+          <table class="horizon-table">
+            <thead>
+              <tr>
+                <th>Identifiant & Organisation</th>
+                <th>Type Licence</th>
+                <th>Jeton Cryptographique (Signature)</th>
+                <th>Jours Restants</th>
+                <th>Actions de Prolongation</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for client in clients %}
+              <tr>
+                <td>
+                  <strong>{{ client.name }}</strong><br/>
+                  <span class="code-inline">{{ client.client_id }}</span>
+                  <span class="badge" style="margin-left: 6px;">{{ client.environment }}</span>
+                </td>
+                <td>
+                  <span class="badge {% if client.license_tier == 'ENTERPRISE' %}badge-approved{% elif client.license_tier == 'PRO' %}badge-high{% else %}badge-pending{% endif %}">
+                    {{ client.license_tier or 'ENTERPRISE' }}
+                  </span>
+                </td>
+                <td style="max-width: 250px;">
+                  <span class="code-inline" style="font-size: 11px;" title="{{ client.license_key }}">{{ (client.license_key[:35] + '...') if client.license_key else 'Non générée' }}</span>
+                </td>
+                <td>
+                  {% if client.is_expired %}
+                  <span class="badge badge-revoked">EXPIRÉE</span>
+                  {% else %}
+                  <strong style="color: var(--color-success);">{{ client.days_left }}j</strong>
+                  {% endif %}
+                </td>
+                <td>
+                  <button class="btn-extend" onclick="extendLicense('{{ client.client_id }}', 30)">+30 Jours</button>
+                  <button class="btn-extend" onclick="extendLicense('{{ client.client_id }}', 365)">+1 An</button>
+                  {% if client.status != 'REVOKED' %}
+                  <button class="btn btn-revoke" style="padding: 4px 8px; font-size: 11px; margin-left: 4px;" onclick="updateAdmission('{{ client.client_id }}', 'REVOKED')">Bloquer</button>
+                  {% else %}
+                  <button class="btn btn-approve" style="padding: 4px 8px; font-size: 11px; margin-left: 4px;" onclick="updateAdmission('{{ client.client_id }}', 'APPROVED')">Débloquer</button>
+                  {% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </section>
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- ONGLET 4 : CLÉS D'API & UTILISATEURS (ADMIN)                        -->
+      <!-- =================================================================== -->
+      <div id="tab-keys" class="tab-content">
+        <div class="horizon-breadcrumbs">
+          <span>Accès</span> &gt; <span class="active">Clés d'Ingestion & Droits d'Accès</span>
+        </div>
+
+        <section class="horizon-panel">
+          <div class="panel-header">
+            <div class="panel-title">Clés Secrètes pour l'Agent Binaire Client</div>
+          </div>
+          <div style="padding: 24px;">
+            <p style="margin-bottom: 15px; color: var(--text-body);">
+              Pour que le binaire de l'agent puisse envoyer des logs en toute sécurité, il utilise un jeton d'authentification HMAC.
+            </p>
+            <table class="horizon-table">
+              <thead>
+                <tr>
+                  <th>Client</th>
+                  <th>Clé d'Ingestion (Token Agent)</th>
+                  <th>Génération</th>
+                  <th>Niveau de Droit</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><span class="code-inline">conf-demo-corp</span></td>
+                  <td><span class="code-inline">aeth_live_8f3a9e21bc074d6e901a55f8</span></td>
+                  <td>Actif</td>
+                  <td><span class="badge badge-approved">Ingestion Seule (Agent)</span></td>
+                </tr>
+                <tr>
+                  <td><span class="code-inline">admin</span></td>
+                  <td><span class="code-inline">Compte Super-Administrateur</span></td>
+                  <td>Permanent</td>
+                  <td><span class="badge badge-high">Accès Total (Console)</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+      {% endif %}
+
+    </main>
+  </div>
+
+  <script>
+    function switchTab(tabId, el) {
+      const tabs = document.querySelectorAll('.tab-content');
+      tabs.forEach(tab => tab.classList.remove('active'));
+
+      const navItems = document.querySelectorAll('.sidebar-nav li');
+      navItems.forEach(item => item.classList.remove('active'));
+
+      const selectedTab = document.getElementById(tabId);
+      if (selectedTab) selectedTab.classList.add('active');
+      if (el) el.classList.add('active');
+    }
+
+    async function updateAdmission(clientId, status) {
+      try {
+        const res = await fetch('/api/v1/admission/' + clientId + '?status=' + status, { method: 'POST' });
+        if (res.ok) {
+          showNotification('Statut mis à jour avec succès.');
+          setTimeout(() => location.reload(), 800);
+        } else {
+          alert("Erreur lors de la mise à jour");
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    async function registerNewClientWithLicense() {
+      const clientId = document.getElementById('new-client-id').value.trim();
+      const name = document.getElementById('new-client-name').value.trim();
+      const tier = document.getElementById('new-client-tier').value;
+      const duration = document.getElementById('new-client-duration').value;
+      const password = document.getElementById('new-client-password').value.trim();
+      const env = document.getElementById('new-client-env').value;
+
+      if (!clientId || !name) {
+        alert('Veuillez renseigner un identifiant et un nom de client.');
+        return;
+      }
+
+      try {
+        const url = `/api/v1/admission/license/create?client_id=${encodeURIComponent(clientId)}&name=${encodeURIComponent(name)}&tier=${encodeURIComponent(tier)}&duration_days=${encodeURIComponent(duration)}&password=${encodeURIComponent(password)}&environment=${encodeURIComponent(env)}`;
+        const res = await fetch(url, { method: 'POST' });
+        if (res.ok) {
+          const data = await res.json();
+          showNotification(`Client ${clientId} créé avec succès ! Licence valide ${duration} jours.`);
+          setTimeout(() => location.reload(), 1200);
+        } else {
+          alert("Erreur lors de la génération de la licence");
+        }
+      } catch (err) {
+        alert("Erreur réseau");
+      }
+    }
+
+    async function extendLicense(clientId, days) {
+      try {
+        const res = await fetch(`/api/v1/admission/license/extend?client_id=${encodeURIComponent(clientId)}&extra_days=${days}`, { method: 'POST' });
+        if (res.ok) {
+          showNotification(`Licence prolongée de ${days} jours pour ${clientId} !`);
+          setTimeout(() => location.reload(), 800);
+        } else {
+          alert("Erreur lors de la prolongation");
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    async function bootstrapElastic() {
+      try {
+        const res = await fetch('/api/v1/storage/elasticsearch/bootstrap', { method: 'POST' });
+        showNotification('Templates Data Streams et politique ILM appliqués.');
+      } catch (err) {
+        alert('Erreur lors de la configuration Elastic');
+      }
+    }
+
+    function showNotification(msg) {
+      const notif = document.getElementById('action-notification');
+      notif.innerText = msg;
+      notif.style.display = 'block';
+      setTimeout(() => { notif.style.display = 'none'; }, 3000);
+    }
+  </script>
+</body>
+</html>

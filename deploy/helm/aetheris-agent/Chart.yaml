@@ -1,0 +1,22 @@
+apiVersion: v2
+name: aetheris-agent
+description: Production Edge Agent for Aetheris AI-Native Threat & Anomaly Platform
+type: application
+version: 1.2.0
+appVersion: "1.2.0"
+keywords:
+  - observability
+  - security
+  - telemetry
+  - threat-detection
+  - logging
+  - daemonset
+  - sidecar
+home: https://github.com/omarbenabdejlil/Aetheris
+icon: https://raw.githubusercontent.com/omarbenabdejlil/Aetheris/main/docs/assets/aetheris.png
+maintainers:
+  - name: Omar Ben Abdejlil
+    email: omar@aetheris.io
+annotations:
+  artifacthub.io/category: "security"
+  artifacthub.io/license: "Apache-2.0"

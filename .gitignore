@@ -1,0 +1,37 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# C extensions
+*.so
+
+# Distribution / packaging
+dist/
+build/
+*.egg-info/
+
+# Databases & local logs
+*.db
+*.sqlite3
+engine.log
+mock_client.log
+
+# Environment variables & secrets
+.env
+.env.*
+*.env
+.venv
+env/
+venv/
+ENV/
+
+# Go binaries & build artifacts
+agent/dist/
+dist/
+*.exe
+*.test
+*.prof
+
+# Sensitive configurations with secrets
+aetheris.local.yaml
